@@ -36,7 +36,7 @@ export default function ProfilePage() {
   const { language, t } = useLanguage();
   const { user, isReady } = useDemoAuth();
   const { items: storedItems, error: itemsError, isReady: itemsReady } = useStoredItems();
-  const { favoriteIds, toggleFavorite, error: favoritesError } = useFavoriteItems(user?.id ?? null);
+  const { favoriteIds, toggleFavorite, error: favoritesError } = useFavoriteItems();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [profileLoading, setProfileLoading] = useState(true);
   const [username, setUsername] = useState("");

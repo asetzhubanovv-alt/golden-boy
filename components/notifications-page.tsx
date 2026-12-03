@@ -154,7 +154,7 @@ export default function NotificationsPage() {
                           <Link href={`/item/${encodeURIComponent(subscription.itemId)}`}>
                             {subscription.title}
                           </Link>
-                          <button onClick={() => unsubscribeFromItem(subscription.itemId)} type="button">
+                          <button onClick={() => { void unsubscribeFromItem(subscription.itemId); }} type="button">
                             {t("notifications.unsubscribe")}
                           </button>
                         </article>

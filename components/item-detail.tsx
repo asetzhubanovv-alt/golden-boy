@@ -99,7 +99,7 @@ export default function ItemDetail({ id }: { id: string }) {
       : Boolean(requestedSightingId);
   const { items: storedItems, error: storageError, isReady } = useStoredItems();
   const { user, isReady: isAuthReady } = useDemoAuth();
-  const { favoriteIds, toggleFavorite, error: favoritesError } = useFavoriteItems(user?.id ?? null);
+  const { favoriteIds, toggleFavorite, error: favoritesError } = useFavoriteItems();
   const {
     isSubscribed,
     subscribeToItem,
@@ -737,20 +737,20 @@ export default function ItemDetail({ id }: { id: string }) {
                   aria-label={isSubscribed(item.id) ? t("detail.subscribed") : t("detail.subscribe")}
                   aria-pressed={isSubscribed(item.id)}
                   className={`detail-subscription-button item-subscription-button${isSubscribed(item.id) ? " is-subscribed" : ""}`}
-                  onClick={() => {
+                  onClick={async () => {
                     if (!user) {
                       router.push("/login");
                       return;
                     }
                     if (isSubscribed(item.id)) {
-                      const unsubscribed = unsubscribeFromItem(item.id);
+                      const unsubscribed = await unsubscribeFromItem(item.id);
                       setActionError(
                         unsubscribed ? "" : t("notifications.error.unsubscribe"),
                       );
                       return;
                     }
                     if (window.confirm(t("detail.subscribeConfirm").replace("{title}", localizedItem?.title ?? item.title))) {
-                      const subscribed = subscribeToItem(item);
+                      const subscribed = await subscribeToItem(item);
                       setActionError(
                         subscribed ? "" : t("notifications.error.subscribe"),
                       );

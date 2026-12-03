@@ -89,16 +89,15 @@ export function setFavorite(
   notifyFavoritesChanged();
 }
 
-export function mergeGuestFavorites(userId: string): void {
-  const guestIds = readFavoriteIds(GUEST_FAVORITES_KEY);
-  if (guestIds.length === 0) return;
+export function getLegacyFavoriteIds(userId: string): string[] {
+  return [...new Set([
+    ...readFavoriteIds(GUEST_FAVORITES_KEY),
+    ...readFavoriteIds(getStorageKey(userId)),
+  ])];
+}
 
-  const userKey = getStorageKey(userId);
-  const userIds = readFavoriteIds(userKey);
-  window.localStorage.setItem(
-    userKey,
-    JSON.stringify([...new Set([...userIds, ...guestIds])]),
-  );
+export function clearLegacyFavorites(userId: string): void {
   window.localStorage.removeItem(GUEST_FAVORITES_KEY);
+  window.localStorage.removeItem(getStorageKey(userId));
   notifyFavoritesChanged();
 }
