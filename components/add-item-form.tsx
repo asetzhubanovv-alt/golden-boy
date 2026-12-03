@@ -13,17 +13,20 @@ import { useRouter } from "next/navigation";
 import SiteFooter from "@/components/site-footer";
 import SiteHeader from "@/components/site-header";
 import BackLink from "@/components/back-link";
+import MapLocationPicker from "@/components/map-location-picker";
 import { useLanguage } from "@/components/language-provider";
 import {
   getDaysAgo,
   getItemArt,
   ITEM_CATEGORIES,
   saveItem,
+  type ItemLocation,
   type ItemType,
 } from "@/lib/items";
-import { categoryTranslationKey } from "@/lib/messages";
+import { categoryTranslationKey, localizedError } from "@/lib/messages";
 import { useTodayDate } from "@/lib/use-stored-items";
 import { useDemoAuth } from "@/lib/use-demo-auth";
+import RewardAmountField from "@/components/reward-amount-field";
 
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
 const MAX_IMAGES = 3;
@@ -66,7 +69,7 @@ export default function AddItemForm({
   searchParams: Promise<{ type?: string | string[] }>;
 }) {
   const { type: requestedType } = use(searchParams);
-  const { t } = useLanguage();
+  const { language, t } = useLanguage();
   const router = useRouter();
   const today = useTodayDate();
   const { user, isReady: isAuthReady, error: authError } = useDemoAuth();
@@ -76,9 +79,14 @@ export default function AddItemForm({
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState("");
   const [details, setDetails] = useState("");
-  const [place, setPlace] = useState("");
+  const [location, setLocation] = useState<ItemLocation>({
+    address: "",
+    latitude: null,
+    longitude: null,
+  });
   const [date, setDate] = useState("");
-  const [price, setPrice] = useState("");
+  const [rewardOffered, setRewardOffered] = useState(false);
+  const [rewardAmount, setRewardAmount] = useState("");
   const [imageDataUrls, setImageDataUrls] = useState<string[]>([]);
   const [imageNames, setImageNames] = useState<string[]>([]);
   const [error, setError] = useState("");
@@ -90,7 +98,7 @@ export default function AddItemForm({
     setImageError("");
     if (!files.length) return;
     if (files.length > MAX_IMAGES) {
-      setImageError(`Можно добавить не более ${MAX_IMAGES} фотографий.`);
+      setImageError(t("form.error.maxImages").replace("{count}", String(MAX_IMAGES)));
       event.target.value = "";
       return;
     }
@@ -120,9 +128,7 @@ export default function AddItemForm({
       setImageDataUrls([]);
       setImageNames([]);
       setImageError(
-        imageReadError instanceof Error
-          ? imageReadError.message
-          : t("form.error.uploadImage"),
+        localizedError(language, imageReadError, "form.error.uploadImage"),
       );
     }
   }
@@ -131,7 +137,7 @@ export default function AddItemForm({
     event.preventDefault();
     setError("");
     if (!user) {
-      setError("Войди или зарегистрируйся, чтобы опубликовать объявление.");
+      setError(t("form.error.loginRequired"));
       return;
     }
     const selectedDate = date || today;
@@ -140,15 +146,26 @@ export default function AddItemForm({
       setError(t("form.error.date"));
       return;
     }
-    const priceValue = price.trim() ? Number(price) : null;
     if (
-      priceValue !== null &&
-      (!Number.isFinite(priceValue) ||
-        priceValue < 0 ||
-        priceValue > 9_999_999_999.99 ||
-        Number(priceValue.toFixed(2)) !== priceValue)
+      type === "lost" &&
+      rewardOffered &&
+      (!Number.isSafeInteger(Number(rewardAmount)) ||
+        Number(rewardAmount) < 1 ||
+        Number(rewardAmount) > 999_999_999_999)
     ) {
-      setError("Укажите цену неотрицательным числом, максимум два знака после запятой.");
+      setError(t("form.error.rewardAmount"));
+      return;
+    }
+    if (!location.address.trim()) {
+      setError(t("form.error.locationRequired"));
+      return;
+    }
+    if (location.address.trim().length > 120) {
+      setError(t("form.error.addressTooLong"));
+      return;
+    }
+    if (location.latitude === null || location.longitude === null) {
+      setError(t("form.error.locationPointRequired"));
       return;
     }
 
@@ -163,7 +180,9 @@ export default function AddItemForm({
         title: title.trim(),
         category,
         type,
-        place: place.trim(),
+        place: location.address.trim(),
+        latitude: location.latitude,
+        longitude: location.longitude,
         date: selectedDate,
         daysAgo: getDaysAgo(selectedDate),
         time: `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`,
@@ -171,18 +190,15 @@ export default function AddItemForm({
         art,
         symbol,
         details: details.trim(),
-        price: priceValue,
         ownerId: user.id,
+        rewardAmount:
+          type === "lost" && rewardOffered ? Number(rewardAmount) : null,
         ...(imageDataUrls.length ? { imageDataUrls } : {}),
       });
       router.push(`/item/${itemId}`);
     } catch (saveError) {
       setIsSaving(false);
-      setError(
-        saveError instanceof Error
-          ? saveError.message
-          : t("form.error.save"),
-      );
+      setError(localizedError(language, saveError, "form.error.save"));
     }
   }
 
@@ -191,7 +207,7 @@ export default function AddItemForm({
       <main className="foundly-shell container-fluid px-0">
         <SiteHeader active="add" />
         <section className="auth-required-state container">
-          <p>Проверяем аккаунт...</p>
+          <p>{t("form.authLoading")}</p>
         </section>
         <SiteFooter />
       </main>
@@ -203,23 +219,20 @@ export default function AddItemForm({
       <main className="foundly-shell container-fluid px-0">
         <SiteHeader active="add" />
         <section className="auth-required-state container">
-          <span className="section-kicker">ПУБЛИКАЦИЯ ОБЪЯВЛЕНИЯ</span>
-          <h1>Сначала войди в аккаунт</h1>
-          <p>
-            Демо-аккаунт нужен, чтобы сохранить объявление за его автором и
-            управлять его статусом.
-          </p>
-          {authError && <Alert severity="error">{authError}</Alert>}
+          <span className="section-kicker">{t("form.authKicker")}</span>
+          <h1>{t("form.authTitle")}</h1>
+          <p>{t("form.authDescription")}</p>
+          {authError && <Alert severity="error">{localizedError(language, authError, "form.error.loginRequired")}</Alert>}
           <div className="auth-required-actions">
             <Button
               className="detail-primary-button"
               href="/login"
               variant="contained"
             >
-              Войти
+              {t("form.authLogin")}
             </Button>
             <Button className="auth-secondary-button" href="/register">
-              Создать аккаунт
+              {t("form.authRegister")}
             </Button>
           </div>
         </section>
@@ -250,7 +263,7 @@ export default function AddItemForm({
           <form className="item-form" onSubmit={handleSubmit}>
             {error && (
               <Alert className="form-error" severity="error">
-                {error}
+                {localizedError(language, error, "form.error.save")}
               </Alert>
             )}
 
@@ -276,7 +289,11 @@ export default function AddItemForm({
                 <button
                   aria-pressed={type === "found"}
                   className={`kind-option ${type === "found" ? "selected" : ""}`}
-                  onClick={() => setType("found")}
+                  onClick={() => {
+                    setType("found");
+                    setRewardOffered(false);
+                    setRewardAmount("");
+                  }}
                   type="button"
                 >
                   <span className="kind-icon found-kind" aria-hidden="true">
@@ -317,13 +334,14 @@ export default function AddItemForm({
                   <option disabled value="">
                     {t("form.chooseCategory")}
                   </option>
-                  {ITEM_CATEGORIES.map((itemCategory) => (
-                    <option key={itemCategory} value={itemCategory}>
-                      {categoryTranslationKey(itemCategory)
-                        ? t(categoryTranslationKey(itemCategory)!)
-                        : itemCategory}
-                    </option>
-                  ))}
+                  {ITEM_CATEGORIES.map((itemCategory) => {
+                    const categoryKey = categoryTranslationKey(itemCategory);
+                    return (
+                      <option key={itemCategory} value={itemCategory}>
+                        {categoryKey ? t(categoryKey) : itemCategory}
+                      </option>
+                    );
+                  })}
                 </select>
               </label>
             </div>
@@ -342,35 +360,18 @@ export default function AddItemForm({
               </span>
             </label>
 
-            <label className="form-group">
-              <span className="form-label">{t("form.price")}</span>
-              <input
-                inputMode="decimal"
-                max={9_999_999_999.99}
-                min={0}
-                onChange={(event) => setPrice(event.target.value)}
-                placeholder="0"
-                step="0.01"
-                type="number"
-                value={price}
+            <div className="form-group">
+              <span className="form-label">
+                {t("form.location")} <span>*</span>
+              </span>
+              <MapLocationPicker
+                language={language}
+                onChange={setLocation}
+                value={location}
               />
-              <span className="field-hint">{t("form.priceHint")}</span>
-            </label>
+            </div>
 
             <div className="form-two-columns">
-              <label className="form-group">
-                <span className="form-label">
-                  {t("form.location")} <span>*</span>
-                </span>
-                <input
-                  maxLength={120}
-                  onChange={(event) => setPlace(event.target.value)}
-                  placeholder={t("form.locationPlaceholder")}
-                  required
-                  value={place}
-                />
-              </label>
-
               <label className="form-group">
                 <span className="form-label">
                   {t("form.date")} <span>*</span>
@@ -384,6 +385,17 @@ export default function AddItemForm({
                 />
               </label>
             </div>
+
+            <RewardAmountField
+              amount={rewardAmount}
+              enabled={rewardOffered}
+              itemType={type}
+              onAmountChange={setRewardAmount}
+              onEnabledChange={(enabled) => {
+                setRewardOffered(enabled);
+                if (!enabled) setRewardAmount("");
+              }}
+            />
 
             <div className="form-group">
               <span className="form-label">{t("form.photo")}</span>
@@ -408,7 +420,7 @@ export default function AddItemForm({
                 )}
                 <span className="upload-copy">
                   <strong>{imageNames.join(", ") || t("form.addPhoto")}</strong>
-                  <small>JPG, PNG или WebP · до 5 МБ каждое · максимум 3 фото</small>
+                  <small>{t("form.photoTypes")} · {t("form.error.maxImages").replace("{count}", String(MAX_IMAGES))}</small>
                 </span>
                 <span className="upload-browse">{t("form.chooseFile")}</span>
               </label>

@@ -9,7 +9,7 @@ export default function SiteFooter() {
   return (
     <footer className="site-footer container">
       <Link className="footer-brand" href="/">
-        foundly<span>.</span>
+        Amanat<span>.</span>
       </Link>
       <nav aria-label={t("footer.links")} className="flex items-center gap-4">
         <Link className="text-[#697765] no-underline hover:underline" href="/about">

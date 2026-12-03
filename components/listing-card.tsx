@@ -9,8 +9,11 @@ type ListingCardLabels = {
   foundStatus: string;
   ownerSearch: string;
   more: string;
+  rewardBadge: string;
+  verifiedUser: string;
   addFavorite: string;
   inFavorites: string;
+  removeFavorite: string;
 };
 
 type ListingCardProps = {
@@ -60,11 +63,20 @@ export default function ListingCard({
               <span className="art-symbol">{item.symbol}</span>
             </>
           )}
-          <Chip
-            className={`type-badge ${item.type}`}
-            label={item.type === "lost" ? labels.lost : labels.found}
-            size="small"
-          />
+          <div className="listing-badges">
+            <Chip
+              className={`type-badge ${item.type}`}
+              label={item.type === "lost" ? labels.lost : labels.found}
+              size="small"
+            />
+            {item.type === "lost" && item.rewardAmount != null && item.rewardAmount > 0 && (
+              <Chip
+                className="reward-badge"
+                label={`💰 ${labels.rewardBadge}`}
+                size="small"
+              />
+            )}
+          </div>
         </div>
         <div className="item-card-content">
           <div className="item-card-title-row">
@@ -80,13 +92,22 @@ export default function ListingCard({
             </span>
             <span className="art-date">{dateLabel}</span>
           </div>
+          {item.type === "lost" && item.rewardAmount != null && item.rewardAmount > 0 && (
+            <p className="item-reward-amount">
+              {new Intl.NumberFormat("ru-KZ", {
+                style: "currency",
+                currency: "KZT",
+                maximumFractionDigits: 0,
+              }).format(item.rewardAmount)}
+            </p>
+          )}
           {item.ownerUsername && (
             <span className="item-author">
               @{item.ownerUsername}
               {item.ownerVerified && (
                 <span
                   className="item-verified-dot"
-                  aria-label="Подтверждённый пользователь"
+                  aria-label={labels.verifiedUser}
                 >
                   ✓
                 </span>
@@ -108,7 +129,7 @@ export default function ListingCard({
         </div>
       </Link>
       <button
-        aria-label={isFavorite ? `Убрать из избранного: ${title}` : `Добавить в избранное: ${title}`}
+        aria-label={`${isFavorite ? labels.removeFavorite : labels.addFavorite}: ${title}`}
         className={`favorite-toggle ${isFavorite ? "is-favorite" : ""}`}
         type="button"
         aria-pressed={isFavorite}
