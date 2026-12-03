@@ -46,14 +46,15 @@ type AdminAuditEntry = {
   target_id: string | null;
   target_label: string;
   status: "pending" | "succeeded" | "failed";
+  details: AdminAuditDetails;
   created_at: string;
 };
 
-type AdminAuditMeta = {
-  action: string;
-  targetType: AdminAuditEntry["target_type"];
-  targetId: string;
-  targetLabel: string;
+type AdminAuditDetails = {
+  before?: Record<string, unknown> | null;
+  after?: Record<string, unknown> | null;
+  deleted?: boolean;
+  errorCode?: string;
 };
 
 type AdminSection = "overview" | "users" | "listings" | "reports" | "activity";
@@ -73,6 +74,72 @@ const auditActionKeys: Record<string, string> = {
   report_reopened: "admin.audit.action.reportReopened",
   report_deleted: "admin.audit.action.reportDeleted",
 };
+
+function isAdminActionResult(value: unknown): value is { success: boolean; errorCode?: string } {
+  if (typeof value !== "object" || value === null) return false;
+  const result = value as Record<string, unknown>;
+  return (
+    typeof result.success === "boolean" &&
+    (result.errorCode === undefined || typeof result.errorCode === "string")
+  );
+}
+
+function formatAuditDetails(
+  details: AdminAuditDetails,
+  targetType: AdminAuditEntry["target_type"],
+  translate: (key: string) => string,
+) {
+  if (details.errorCode) {
+    return `${translate("admin.audit.errorCode")}: ${details.errorCode}`;
+  }
+  if (details.deleted) return translate("admin.audit.deleted");
+  if (!details.before || !details.after) return null;
+  const before = details.before;
+  const after = details.after;
+
+  const fieldLabels: Record<string, string> = {
+    role: "admin.audit.field.role",
+    is_verified: "admin.audit.field.verified",
+    is_blocked: "admin.audit.field.blocked",
+    status: "admin.audit.field.status",
+  };
+  const formatValue = (field: string, value: unknown) => {
+    if (field === "role") {
+      return translate(value === "admin" ? "admin.role.admin" : "admin.role.user");
+    }
+    if (field === "is_verified") {
+      return translate(value === true ? "admin.user.verified" : "admin.filter.unverified");
+    }
+    if (field === "is_blocked") {
+      return translate(value === true ? "admin.user.blocked" : "admin.user.active");
+    }
+    if (field === "status") {
+      const section = targetType === "listing" ? "item" : "report";
+      return translate(`admin.${section}.status.${String(value)}`);
+    }
+    return String(value ?? "—");
+  };
+
+  return Object.entries(after)
+    .map(([field, value]) => {
+      const label = fieldLabels[field];
+      if (!label || !(field in before)) return null;
+      if (Object.is(before[field], value)) return null;
+      return `${translate(label)}: ${formatValue(field, before[field])} → ${formatValue(field, value)}`;
+    })
+    .filter((entry): entry is string => entry !== null)
+    .join(" · ") || null;
+}
+
+function getAuditTargetHref(entry: AdminAuditEntry) {
+  if (!entry.target_id) return null;
+  if (entry.target_type === "listing") return `/item/${entry.target_id}`;
+  if (entry.target_type === "report") {
+    return `/admin/reports?report=${encodeURIComponent(entry.target_id)}`;
+  }
+  if (!entry.target_label || entry.target_label === entry.target_id) return null;
+  return `/u/${encodeURIComponent(entry.target_label)}`;
+}
 
 export default function AdminDashboard({ section }: { section: AdminSection }) {
   const { user, isReady } = useDemoAuth();
@@ -104,7 +171,6 @@ export default function AdminDashboard({ section }: { section: AdminSection }) {
   const [reportSearch, setReportSearch] = useState("");
   const [reportStatusFilter, setReportStatusFilter] = useState<"all" | AdminReport["status"]>("all");
   const [error, setError] = useState("");
-  const [warning, setWarning] = useState("");
   const [loading, setLoading] = useState(true);
 
   const loadData = useCallback(async () => {
@@ -127,10 +193,15 @@ export default function AdminDashboard({ section }: { section: AdminSection }) {
         return;
       }
 
+      const reportId = section === "reports"
+        ? new URLSearchParams(window.location.search).get("report")
+        : null;
       const [usersResult, itemsResult, reportsResult, usersCount, itemsCount, reportsCount, returnedCount, activeItemsCount, openReportsCount] = await Promise.all([
         supabase.from("profiles").select("id,username,full_name,avatar_url,bio,faculty,course,role,is_verified,is_blocked,created_at").order("created_at", { ascending: false }),
         supabase.from("items").select("id,title,type,status,created_at,profiles!items_user_profile_fkey(username)").order("created_at", { ascending: false }).limit(100),
-        supabase.from("reports").select("id,item_id,reason,status,created_at,items(title)").order("created_at", { ascending: false }).limit(100),
+        reportId
+          ? supabase.from("reports").select("id,item_id,reason,status,created_at,items(title)").eq("id", reportId)
+          : supabase.from("reports").select("id,item_id,reason,status,created_at,items(title)").order("created_at", { ascending: false }).limit(100),
         supabase.from("profiles").select("id", { count: "exact", head: true }),
         supabase.from("items").select("id", { count: "exact", head: true }),
         supabase.from("reports").select("id", { count: "exact", head: true }),
@@ -171,7 +242,7 @@ export default function AdminDashboard({ section }: { section: AdminSection }) {
       if (section === "activity") {
         const { data: auditData, error: auditError } = await supabase
           .from("admin_audit_log")
-          .select("id,actor_username,action,target_type,target_id,target_label,status,created_at")
+          .select("id,actor_username,action,target_type,target_id,target_label,status,details,created_at")
           .order("created_at", { ascending: false })
           .limit(200);
         if (auditError) throw new Error(auditError.message);
@@ -219,6 +290,15 @@ export default function AdminDashboard({ section }: { section: AdminSection }) {
       return matchesSearch && matchesStatus;
     });
   }, [reportSearch, reportStatusFilter, reports]);
+  useEffect(() => {
+    if (section !== "reports" || reports.length === 0) return;
+    const reportId = new URLSearchParams(window.location.search).get("report");
+    if (!reportId) return;
+    document.getElementById(`admin-report-${reportId}`)?.scrollIntoView({
+      behavior: "smooth",
+      block: "center",
+    });
+  }, [reports, section]);
   const filteredAuditEntries = useMemo(() => {
     const query = auditSearch.trim().toLocaleLowerCase();
     return auditEntries.filter((entry) => {
@@ -234,29 +314,22 @@ export default function AdminDashboard({ section }: { section: AdminSection }) {
     ...dailyStats.flatMap((day) => [day.users_created, day.listings_created, day.reports_created]),
   );
   const runAdminAction = async (
-    action: () => PromiseLike<{ error: { message: string } | null }>,
-    audit: AdminAuditMeta,
+    action: string,
+    targetType: AdminAuditEntry["target_type"],
+    targetId: string,
   ) => {
     setError("");
-    setWarning("");
     try {
       if (!user || !profile) throw new Error(t("admin.error.session"));
-      const result = await action();
-      if (result.error) throw new Error(result.error.message);
-      const { error: auditError } = await supabase.from("admin_audit_log").insert({
-        actor_id: user.id,
-        actor_username: profile.username,
-        action: audit.action,
-        target_type: audit.targetType,
-        target_id: audit.targetId,
-        target_label: audit.targetLabel,
-        status: "succeeded",
+      const { data, error: actionError } = await supabase.rpc("admin_perform_action", {
+        p_action: action,
+        p_target_type: targetType,
+        p_target_id: targetId,
       });
+      if (actionError) throw new Error(actionError.message);
+      if (!isAdminActionResult(data)) throw new Error(t("admin.error.action"));
       await loadData();
-      if (auditError) {
-        console.error("Admin action succeeded but audit logging failed.", auditError);
-        setWarning(t("admin.error.audit"));
-      }
+      if (!data.success) setError(t("admin.error.action"));
     } catch (actionError) {
       setError(localizedError(language, actionError, "admin.error.action"));
     }
@@ -284,7 +357,6 @@ export default function AdminDashboard({ section }: { section: AdminSection }) {
           <>
             <header className="admin-heading"><div><span className="section-kicker">{t("admin.kicker")}</span><h1>{t("admin.title")}</h1></div><span className="admin-badge">{t("admin.role.admin")}</span></header>
             {error && <Alert severity="error">{error}</Alert>}
-            {warning && <Alert severity="warning">{warning}</Alert>}
             <div className="admin-workspace">
                 <nav aria-label={t("admin.navigation")} className="admin-navigation">
                   {sections.map((navSection) => (
@@ -384,16 +456,19 @@ export default function AdminDashboard({ section }: { section: AdminSection }) {
                         <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>{t("admin.table.profile")}</th><th>{t("admin.table.role")}</th><th>{t("admin.table.status")}</th><th>{t("admin.table.actions")}</th></tr></thead><tbody>
                           {filteredUsers.map((entry) => <tr key={entry.id}><td><Link href={`/u/${encodeURIComponent(entry.username)}`}>@{entry.username}</Link><small>{entry.full_name}</small></td><td>{t(entry.role === "admin" ? "admin.role.admin" : "admin.role.user")}</td><td>{entry.is_blocked ? t("admin.user.blocked") : t("admin.user.active")}{entry.is_verified && ` · ${t("admin.user.verified")}`}</td><td className="admin-actions">
                             <Button size="small" onClick={() => void runAdminAction(
-                              () => supabase.from("profiles").update({ is_verified: !entry.is_verified }).eq("id", entry.id),
-                              { action: entry.is_verified ? "user_unverified" : "user_verified", targetType: "user", targetId: entry.id, targetLabel: entry.username },
+                              entry.is_verified ? "user_unverified" : "user_verified",
+                              "user",
+                              entry.id,
                             )}>{entry.is_verified ? t("admin.user.unverify") : t("admin.user.verify")}</Button>
                             <Button disabled={entry.id === user.id} size="small" onClick={() => void runAdminAction(
-                              () => supabase.from("profiles").update({ is_blocked: !entry.is_blocked }).eq("id", entry.id),
-                              { action: entry.is_blocked ? "user_unblocked" : "user_blocked", targetType: "user", targetId: entry.id, targetLabel: entry.username },
+                              entry.is_blocked ? "user_unblocked" : "user_blocked",
+                              "user",
+                              entry.id,
                             )}>{entry.is_blocked ? t("admin.user.unblock") : t("admin.user.block")}</Button>
                             <Button disabled={entry.id === user.id} size="small" onClick={() => void runAdminAction(
-                              () => supabase.from("profiles").update({ role: entry.role === "admin" ? "user" : "admin" }).eq("id", entry.id),
-                              { action: entry.role === "admin" ? "admin_removed" : "admin_granted", targetType: "user", targetId: entry.id, targetLabel: entry.username },
+                              entry.role === "admin" ? "admin_removed" : "admin_granted",
+                              "user",
+                              entry.id,
                             )}>{entry.role === "admin" ? t("admin.user.removeAdmin") : t("admin.user.makeAdmin")}</Button>
                           </td></tr>)}
                         </tbody></table></div>
@@ -419,14 +494,16 @@ export default function AdminDashboard({ section }: { section: AdminSection }) {
                       </div>
                       {filteredItems.length ? <div className="admin-list admin-list-listings">{filteredItems.map((item) => <article key={item.id}><div><Link href={`/item/${item.id}`}>{item.title}</Link><small>@{item.profiles?.username ?? "—"} · {t(item.type === "lost" ? "admin.item.type.lost" : "admin.item.type.found")} · {t(`admin.item.status.${item.status}`)}</small></div>
                         <Button size="small" onClick={() => void runAdminAction(
-                          () => supabase.from("items").update({ status: item.status === "hidden" ? "active" : "hidden" }).eq("id", item.id),
-                          { action: item.status === "hidden" ? "listing_shown" : "listing_hidden", targetType: "listing", targetId: item.id, targetLabel: item.title },
+                          item.status === "hidden" ? "listing_shown" : "listing_hidden",
+                          "listing",
+                          item.id,
                         )}>{item.status === "hidden" ? t("admin.item.show") : t("admin.item.hide")}</Button>
                         <Button color="error" size="small" onClick={() => {
                           if (window.confirm(t("admin.item.deleteConfirm"))) {
                             void runAdminAction(
-                              () => supabase.from("items").delete().eq("id", item.id),
-                              { action: "listing_deleted", targetType: "listing", targetId: item.id, targetLabel: item.title },
+                              "listing_deleted",
+                              "listing",
+                              item.id,
                             );
                           }
                         }}>{t("admin.item.delete")}</Button>
@@ -449,26 +526,25 @@ export default function AdminDashboard({ section }: { section: AdminSection }) {
                         <p className="admin-filter-empty">{t("admin.filter.noResults")}</p>
                       ) : (
                         <div className="admin-list">{filteredReports.map((report) => {
-                          const nextStatus: AdminReport["status"] = report.status === "open"
-                            ? "reviewed"
-                            : report.status === "reviewed" ? "dismissed" : "open";
-                          const auditAction = nextStatus === "reviewed"
+                          const auditAction = report.status === "open"
                             ? "report_reviewed"
-                            : nextStatus === "dismissed" ? "report_dismissed" : "report_reopened";
+                            : report.status === "reviewed" ? "report_dismissed" : "report_reopened";
                           const actionLabel = report.status === "open"
                             ? t("admin.report.review")
                             : report.status === "reviewed" ? t("admin.report.dismiss") : t("admin.report.reopen");
                           const listingTitle = report.items?.title ?? t("admin.report.deletedListing");
                           return (
-                            <article key={report.id}>
+                            <article id={`admin-report-${report.id}`} className="admin-report-entry" key={report.id}>
                               <div><strong>{listingTitle}</strong><small>{report.reason} · {t(`admin.report.status.${report.status}`)}</small></div>
                               <Button size="small" onClick={() => void runAdminAction(
-                                () => supabase.from("reports").update({ status: nextStatus }).eq("id", report.id),
-                                { action: auditAction, targetType: "report", targetId: report.id, targetLabel: listingTitle },
+                                auditAction,
+                                "report",
+                                report.id,
                               )}>{actionLabel}</Button>
                               <Button color="error" size="small" onClick={() => void runAdminAction(
-                                () => supabase.from("reports").delete().eq("id", report.id),
-                                { action: "report_deleted", targetType: "report", targetId: report.id, targetLabel: listingTitle },
+                                "report_deleted",
+                                "report",
+                                report.id,
                               )}>{t("admin.report.delete")}</Button>
                             </article>
                           );
@@ -488,22 +564,53 @@ export default function AdminDashboard({ section }: { section: AdminSection }) {
                           <option value="pending">{t("admin.audit.status.pending")}</option>
                         </select></label>
                       </div>
-                      {!auditEntries.length ? <p>{t("admin.audit.empty")}</p> : !filteredAuditEntries.length ? (
-                        <p className="admin-filter-empty">{t("admin.filter.noResults")}</p>
-                      ) : (
-                        <div className="admin-list">{filteredAuditEntries.map((entry) => (
-                          <article className="admin-audit-entry" key={entry.id}>
+                      {!auditEntries.length && !auditSearch.trim() && auditStatusFilter === "all" ? (
+                        <div className="admin-list">
+                          <article className="admin-audit-entry">
                             <div>
-                              <strong>{t(auditActionKeys[entry.action] ?? "admin.audit.action.unknown")}</strong>
-                              <small>{t(`admin.audit.target.${entry.target_type}`)} · {entry.target_label || entry.target_id || "—"}</small>
+                              <strong>{t("admin.audit.action.listingHidden")}</strong>
+                              <small>{t("admin.audit.preview")}</small>
+                              <small>{t("admin.audit.target.listing")} · {t("admin.audit.previewTarget")}</small>
+                              <small>{formatAuditDetails(
+                                { before: { status: "active" }, after: { status: "hidden" } },
+                                "listing",
+                                t,
+                              )}</small>
                             </div>
                             <div className="admin-audit-meta">
-                              <small>{t("admin.audit.actor")}: @{entry.actor_username}</small>
-                              <time dateTime={entry.created_at}>{new Date(entry.created_at).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" })}</time>
+                              <small>{t("admin.audit.actor")}: @{profile?.username ?? "admin"}</small>
                             </div>
-                            <span className={`admin-audit-status is-${entry.status}`}>{t(`admin.audit.status.${entry.status}`)}</span>
+                            <span className="admin-audit-status is-succeeded">{t("admin.audit.status.succeeded")}</span>
                           </article>
-                        ))}</div>
+                        </div>
+                      ) : !filteredAuditEntries.length ? (
+                        <p className="admin-filter-empty">{t("admin.filter.noResults")}</p>
+                      ) : (
+                        <div className="admin-list">{filteredAuditEntries.map((entry) => {
+                          const detailText = formatAuditDetails(entry.details, entry.target_type, t);
+                          const targetHref = getAuditTargetHref(entry);
+                          const actionLabel = t(auditActionKeys[entry.action] ?? "admin.audit.action.unknown");
+                          const targetLabel = entry.target_label || entry.target_id || "—";
+                          return (
+                            <article className="admin-audit-entry" key={entry.id}>
+                              <div>
+                                <strong>
+                                  {targetHref ? <Link className="admin-audit-link" href={targetHref}>{actionLabel}</Link> : actionLabel}
+                                </strong>
+                                <small>
+                                  {t(`admin.audit.target.${entry.target_type}`)} ·{" "}
+                                  {targetHref ? <Link className="admin-audit-link" href={targetHref}>{targetLabel}</Link> : targetLabel}
+                                </small>
+                                {detailText && <small>{detailText}</small>}
+                              </div>
+                              <div className="admin-audit-meta">
+                                <small>{t("admin.audit.actor")}: @{entry.actor_username}</small>
+                                <time dateTime={entry.created_at}>{new Date(entry.created_at).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" })}</time>
+                              </div>
+                              <span className={`admin-audit-status is-${entry.status}`}>{t(`admin.audit.status.${entry.status}`)}</span>
+                            </article>
+                          );
+                        })}</div>
                       )}
                     </section>
                   )}
