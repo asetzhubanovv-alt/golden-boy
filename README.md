@@ -27,17 +27,31 @@ npm run dev
 
 ## Supabase
 
-Добавьте `NEXT_PUBLIC_SUPABASE_URL` и `NEXT_PUBLIC_SUPABASE_ANON_KEY` в `.env.local`.
-Для уже настроенного проекта выполните `supabase/chat.sql` в Supabase SQL Editor:
+В настройках проекта Supabase скопируйте Project URL и Publishable key (в старых проектах —
+anon key). В корне проекта создайте `.env.local`:
+
+```env
+NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=your-publishable-or-anon-key
+```
+
+Не используйте `service_role` key в приложении и не добавляйте реальные ключи в Git.
+После изменения `.env.local` перезапустите `npm run dev`.
+
+Для первоначальной настройки выполните в Supabase SQL Editor:
+
+1. `supabase/schema.sql`
+2. `supabase/chat.sql`
+3. `supabase/admin.sql` — для статистики и журнала действий администратора.
+4. `supabase/user-data.sql` — для синхронизации избранного, подписок и уведомлений между устройствами.
+
+Для уже настроенного проекта повторно выполните `supabase/chat.sql`:
 скрипт настраивает защищённые чаты, отметки прочтения, вложения (до 5 файлов по 10 МБ,
 JPG/PNG/WebP/PDF), состояния диалогов, блокировки, жалобы, Realtime и поле цены объявления.
 Он также добавляет поле вознаграждения для потерянных вещей, приватные запросы на подтверждение
 владельца найденной вещи и приватные отметки наблюдений с фото (JPG/PNG/WebP, до 5 МБ).
-Его можно выполнять повторно. При первоначальной настройке сначала выполните `supabase/schema.sql`.
-Для статистики и журнала действий администратора выполните `supabase/admin.sql` после `schema.sql`.
-Повторно выполните `supabase/admin.sql` после обновления функций панели администратора.
-Для синхронизации избранного, подписок и уведомлений между устройствами выполните
-`supabase/user-data.sql` после `schema.sql`.
+Скрипты можно выполнять повторно. После обновления функций панели администратора повторно
+выполните `supabase/admin.sql`.
 
 ## Карты
 
