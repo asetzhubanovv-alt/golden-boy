@@ -417,7 +417,7 @@ export default function AdminDashboard({ section }: { section: AdminSection }) {
                           <option value="hidden">{t("admin.item.status.hidden")}</option>
                         </select></label>
                       </div>
-                      {filteredItems.length ? <div className="admin-list">{filteredItems.map((item) => <article key={item.id}><div><Link href={`/item/${item.id}`}>{item.title}</Link><small>@{item.profiles?.username ?? "—"} · {t(item.type === "lost" ? "admin.item.type.lost" : "admin.item.type.found")} · {t(`admin.item.status.${item.status}`)}</small></div>
+                      {filteredItems.length ? <div className="admin-list admin-list-listings">{filteredItems.map((item) => <article key={item.id}><div><Link href={`/item/${item.id}`}>{item.title}</Link><small>@{item.profiles?.username ?? "—"} · {t(item.type === "lost" ? "admin.item.type.lost" : "admin.item.type.found")} · {t(`admin.item.status.${item.status}`)}</small></div>
                         <Button size="small" onClick={() => void runAdminAction(
                           () => supabase.from("items").update({ status: item.status === "hidden" ? "active" : "hidden" }).eq("id", item.id),
                           { action: item.status === "hidden" ? "listing_shown" : "listing_hidden", targetType: "listing", targetId: item.id, targetLabel: item.title },

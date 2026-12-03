@@ -2231,6 +2231,15 @@ html[data-theme="dark"] {
   gap: 10px;
 }
 
+.admin-list-listings {
+  max-height: min(48vh, 440px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+
 .profile-listing,
 .admin-list article {
   display: flex;
