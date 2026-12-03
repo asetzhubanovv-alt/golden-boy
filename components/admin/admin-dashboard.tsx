@@ -57,7 +57,7 @@ type AdminAuditDetails = {
   errorCode?: string;
 };
 
-type AdminSection = "overview" | "users" | "listings" | "reports" | "activity";
+type AdminSection = "overview" | "moderation" | "users" | "listings" | "reports" | "activity";
 
 const auditActionKeys: Record<string, string> = {
   user_verified: "admin.audit.action.userVerified",
@@ -198,9 +198,13 @@ export default function AdminDashboard({ section }: { section: AdminSection }) {
         : null;
       const [usersResult, itemsResult, reportsResult, usersCount, itemsCount, reportsCount, returnedCount, activeItemsCount, openReportsCount] = await Promise.all([
         supabase.from("profiles").select("id,username,full_name,avatar_url,bio,faculty,course,role,is_verified,is_blocked,created_at").order("created_at", { ascending: false }),
-        supabase.from("items").select("id,title,type,status,created_at,profiles!items_user_profile_fkey(username)").order("created_at", { ascending: false }).limit(100),
+        section === "moderation"
+          ? supabase.from("items").select("id,title,type,status,created_at,profiles!items_user_profile_fkey(username)").eq("status", "active").order("created_at", { ascending: false }).limit(25)
+          : supabase.from("items").select("id,title,type,status,created_at,profiles!items_user_profile_fkey(username)").order("created_at", { ascending: false }).limit(100),
         reportId
           ? supabase.from("reports").select("id,item_id,reason,status,created_at,items(title)").eq("id", reportId)
+          : section === "moderation"
+            ? supabase.from("reports").select("id,item_id,reason,status,created_at,items(title)").eq("status", "open").order("created_at", { ascending: true }).limit(100)
           : supabase.from("reports").select("id,item_id,reason,status,created_at,items(title)").order("created_at", { ascending: false }).limit(100),
         supabase.from("profiles").select("id", { count: "exact", head: true }),
         supabase.from("items").select("id", { count: "exact", head: true }),
@@ -338,6 +342,7 @@ export default function AdminDashboard({ section }: { section: AdminSection }) {
   const locale = language === "kk" ? "kk-KZ" : language === "en" ? "en-US" : "ru-RU";
   const sections = [
     { id: "overview", href: "/admin", label: t("admin.section.overview") },
+    { id: "moderation", href: "/admin/moderation", label: t("admin.section.moderation") },
     { id: "users", href: "/admin/users", label: t("admin.section.users") },
     { id: "listings", href: "/admin/listings", label: t("admin.section.listings") },
     { id: "reports", href: "/admin/reports", label: t("admin.section.reports") },
@@ -379,7 +384,7 @@ export default function AdminDashboard({ section }: { section: AdminSection }) {
                         <Link className="admin-stat-link" href="/admin/reports"><span>{t("admin.stats.reports")}</span><strong>{metrics.reports}</strong></Link>
                         <Link className="admin-stat-link" href="/admin/listings"><span>{t("admin.stats.returned")}</span><strong>{metrics.returned}</strong></Link>
                         <Link className="admin-stat-link" href="/admin/listings"><span>{t("admin.stats.activeItems")}</span><strong>{metrics.activeItems}</strong></Link>
-                        <Link className="admin-stat-link" href="/admin/reports"><span>{t("admin.stats.openReports")}</span><strong>{metrics.openReports}</strong></Link>
+                        <Link className="admin-stat-link" href="/admin/moderation"><span>{t("admin.stats.openReports")}</span><strong>{metrics.openReports}</strong></Link>
                       </div>
                       <section className="admin-panel">
                         <div className="admin-section-heading">
@@ -474,6 +479,63 @@ export default function AdminDashboard({ section }: { section: AdminSection }) {
                         </tbody></table></div>
                       ) : <p className="admin-filter-empty">{t("admin.filter.noResults")}</p>}
                     </section>
+                  )}
+                  {section === "moderation" && (
+                    <>
+                      <section className="admin-panel">
+                        <div className="admin-section-heading">
+                          <h2>{t("admin.moderation.openReports")} ({reports.length})</h2>
+                        </div>
+                        <p>{t("admin.moderation.openReportsDescription")}</p>
+                        {reports.length ? (
+                          <div className="admin-list">
+                            {reports.map((report) => (
+                              <article className="admin-report-entry" key={report.id}>
+                                <div>
+                                  {report.items
+                                    ? <Link href={`/item/${report.item_id}`}>{report.items.title}</Link>
+                                    : <strong>{t("admin.report.deletedListing")}</strong>}
+                                  <small>{report.reason}</small>
+                                  <small>{new Date(report.created_at).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" })}</small>
+                                </div>
+                                <Button size="small" onClick={() => void runAdminAction(
+                                  "report_reviewed",
+                                  "report",
+                                  report.id,
+                                )}>{t("admin.report.review")}</Button>
+                              </article>
+                            ))}
+                          </div>
+                        ) : <p className="admin-filter-empty">{t("admin.moderation.noOpenReports")}</p>}
+                      </section>
+                      <section className="admin-panel">
+                        <div className="admin-section-heading">
+                          <h2>{t("admin.moderation.recentListings")}</h2>
+                        </div>
+                        <p>{t("admin.moderation.recentListingsDescription")}</p>
+                        {items.length ? (
+                          <div className="admin-list admin-list-listings">
+                            {items.map((item) => (
+                              <article key={item.id}>
+                                <div>
+                                  <Link href={`/item/${item.id}`}>{item.title}</Link>
+                                  <small>
+                                    @{item.profiles?.username ?? t("admin.item.unknownOwner")} ·{" "}
+                                    {t(item.type === "lost" ? "admin.item.type.lost" : "admin.item.type.found")} ·{" "}
+                                    {new Date(item.created_at).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" })}
+                                  </small>
+                                </div>
+                                <Button size="small" onClick={() => void runAdminAction(
+                                  "listing_hidden",
+                                  "listing",
+                                  item.id,
+                                )}>{t("admin.item.hide")}</Button>
+                              </article>
+                            ))}
+                          </div>
+                        ) : <p className="admin-filter-empty">{t("admin.moderation.noRecentListings")}</p>}
+                      </section>
+                    </>
                   )}
                   {section === "listings" && (
                     <section className="admin-panel">
