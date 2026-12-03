@@ -3,29 +3,7 @@
 import SiteFooter from "@/components/site-footer";
 import SiteHeader from "@/components/site-header";
 import BackLink from "@/components/back-link";
-
-const faq = [
-  {
-    question: "Как связаться с автором объявления?",
-    answer:
-      "Откройте карточку объявления и воспользуйтесь указанным автором способом связи. Не публикуйте пароли, банковские данные и другую чувствительную информацию.",
-  },
-  {
-    question: "Как отметить вещь возвращённой?",
-    answer:
-      "Войдите в аккаунт, откройте своё объявление и выберите статус «Возвращено». Это поможет другим участникам не тратить время на уже решённый поиск.",
-  },
-  {
-    question: "Что делать, если объявление содержит чужие личные данные?",
-    answer:
-      "Отправьте жалобу со страницы объявления. Администрация проекта сможет проверить обращение и принять меры.",
-  },
-  {
-    question: "Почему я не вижу своё объявление?",
-    answer:
-      "Проверьте, что вы вошли в тот же аккаунт, с которого опубликовали запись, и сбросьте фильтры ленты. Если проблема осталась, обратитесь в студенческий офис университета.",
-  },
-];
+import FaqSection from "@/components/faq-section";
 
 export default function AboutContent() {
   return (
@@ -64,18 +42,7 @@ export default function AboutContent() {
           </ul>
         </section>
 
-        <section className="about-section about-faq">
-          <span className="section-kicker">ПОМОЩЬ</span>
-          <h2>Частые вопросы</h2>
-          <div className="about-faq-list">
-            {faq.map(({ question, answer }) => (
-              <details key={question}>
-                <summary>{question}<span aria-hidden="true">＋</span></summary>
-                <p>{answer}</p>
-              </details>
-            ))}
-          </div>
-        </section>
+        <FaqSection />
 
         <section className="about-contact">
           <div>

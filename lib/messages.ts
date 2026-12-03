@@ -3,9 +3,11 @@ export type Language = "kk" | "ru" | "en";
 const messages: Record<Language, Record<string, string>> = {
   kk: {
     "language.label": "Тіл",
+    "footer.links": "Ақпараттық сілтемелер",
     "nav.back": "Артқа қайту",
     "nav.feed": "Лента",
     "nav.about": "Біз туралы",
+    "nav.faq": "Жиі қойылатын сұрақтар",
     "nav.chat": "Чат",
     "nav.favorites": "Таңдаулылар",
     "nav.homeScreen": "Басты бет",
@@ -224,9 +226,11 @@ const messages: Record<Language, Record<string, string>> = {
   },
   ru: {
     "language.label": "Язык",
+    "footer.links": "Полезные ссылки",
     "nav.back": "Вернуться назад",
     "nav.feed": "Лента",
     "nav.about": "О нас",
+    "nav.faq": "FAQ",
     "nav.chat": "Чат",
     "nav.favorites": "Избранное",
     "nav.homeScreen": "Главный экран",
@@ -445,9 +449,11 @@ const messages: Record<Language, Record<string, string>> = {
   },
   en: {
     "language.label": "Language",
+    "footer.links": "Helpful links",
     "nav.back": "Go back",
     "nav.feed": "Feed",
     "nav.about": "About us",
+    "nav.faq": "FAQ",
     "nav.chat": "Chat",
     "nav.favorites": "Favorites",
     "nav.homeScreen": "Home",
