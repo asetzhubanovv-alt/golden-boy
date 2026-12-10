@@ -55,6 +55,159 @@ export const ITEM_CATEGORIES = [
 
 export const DEMO_ITEMS: Item[] = [
   {
+    id: "adcf2e70-dd58-418d-8553-5f7777b4b2eb",
+    title: "Смарт-часы с белым ремешком",
+    category: "Другое",
+    type: "lost",
+    place: "Коворкинг, 2 этаж",
+    daysAgo: 0,
+    time: "14:20",
+    status: "searching",
+    art: "art-rose",
+    symbol: "○",
+    imageDataUrl: "/demo-items/lost-smartwatch.jpg",
+    rewardAmount: 10000,
+    details:
+      "Потерял(а) серебристые смарт-часы с белым ремешком. Возможно, оставил(а) на столе у окна. Буду благодарен(на) за помощь!",
+  },
+  {
+    id: "fed58e5d-21e1-4fbb-a7bd-104d11a71222",
+    title: "Тёмно-синий рюкзак",
+    category: "Сумки",
+    type: "found",
+    place: "Столовая, у окна",
+    daysAgo: 0,
+    time: "13:45",
+    status: "searching",
+    art: "art-lilac",
+    symbol: "▣",
+    imageDataUrl: "/demo-items/found-backpack.jpg",
+    details:
+      "Нашёл(ла) тёмно-синий рюкзак у окна в столовой. Внутри тетради и зарядное устройство. Передал(а) сотруднику на кассе.",
+  },
+  {
+    id: "7bf215eb-8807-4bb4-85b7-723570507c91",
+    title: "Солнцезащитные очки в тонкой оправе",
+    category: "Другое",
+    type: "lost",
+    place: "Аудитория 214",
+    daysAgo: 1,
+    time: "16:10",
+    status: "searching",
+    art: "art-rose",
+    symbol: "○",
+    imageDataUrl: "/demo-items/lost-sunglasses.jpg",
+    details:
+      "Оставил(а) круглые солнцезащитные очки с тонкой золотистой оправой после лекции. Если нашли, пожалуйста, напишите.",
+  },
+  {
+    id: "059d4bde-c76e-4aaf-9363-05e037a7224a",
+    title: "Фотоаппарат с чёрным ремешком",
+    category: "Электроника",
+    type: "found",
+    place: "Библиотека, стойка выдачи",
+    daysAgo: 1,
+    time: "11:30",
+    status: "searching",
+    art: "art-blue",
+    symbol: "♫",
+    imageDataUrl: "/demo-items/found-camera.jpg",
+    details:
+      "Нашёл(ла) фотоаппарат в читальном зале. Чтобы забрать, опишите модель и снимок на экране заставки — вещь оставлена у администратора.",
+  },
+  {
+    id: "8c977ea2-204f-49d8-b077-b517678a12f1",
+    title: "Красная сумка через плечо",
+    category: "Сумки",
+    type: "found",
+    place: "Спортивный зал, раздевалка",
+    daysAgo: 2,
+    time: "19:05",
+    status: "searching",
+    art: "art-lilac",
+    symbol: "▣",
+    imageDataUrl: "/demo-items/found-red-bag.jpg",
+    details:
+      "Сумку нашли после тренировки в раздевалке. Внутри личных документов нет. Передал(а) дежурному администратору спортзала.",
+  },
+  {
+    id: "1e024545-4602-4dd6-80c1-db0f2acc1e22",
+    title: "Красный кроссовок, левый",
+    category: "Одежда",
+    type: "lost",
+    place: "Стадион, беговая дорожка",
+    daysAgo: 2,
+    time: "18:25",
+    status: "searching",
+    art: "art-lilac",
+    symbol: "◈",
+    imageDataUrl: "/demo-items/lost-red-sneaker.jpg",
+    details:
+      "После тренировки не нашёл(ла) один красный кроссовок. Возможно, остался возле беговой дорожки или трибун.",
+  },
+  {
+    id: "23ce0803-507d-4e80-b611-a828b90eb7aa",
+    title: "Серебристый ноутбук в чехле",
+    category: "Электроника",
+    type: "lost",
+    place: "Коворкинг, стол у окна",
+    daysAgo: 3,
+    time: "15:50",
+    status: "searching",
+    art: "art-blue",
+    symbol: "♫",
+    imageDataUrl: "/demo-items/lost-laptop.jpg",
+    rewardAmount: 20000,
+    details:
+      "Забыл(а) ноутбук в сером тканевом чехле. На крышке маленькая наклейка-звезда. За возврат предусмотрено вознаграждение.",
+  },
+  {
+    id: "5e271b86-9d99-48dc-b7c8-5ccc5378354c",
+    title: "Зелёная бутылка для воды",
+    category: "Другое",
+    type: "found",
+    place: "Главный корпус, аудитория 105",
+    daysAgo: 3,
+    time: "12:15",
+    status: "searching",
+    art: "art-rose",
+    symbol: "○",
+    imageDataUrl: "/demo-items/found-water-bottle.jpg",
+    details:
+      "Зелёную многоразовую бутылку оставили после занятия. Она у охраны главного корпуса — назовите аудиторию и примерное время.",
+  },
+  {
+    id: "cd59bf49-0acb-40ab-85d3-be7e10bbbe80",
+    title: "Чёрные накладные наушники",
+    category: "Наушники",
+    type: "lost",
+    place: "Остановка у университета",
+    daysAgo: 4,
+    time: "09:40",
+    status: "searching",
+    art: "art-blue",
+    symbol: "♫",
+    imageDataUrl: "/demo-items/lost-headphones.jpg",
+    rewardAmount: 5000,
+    details:
+      "Потерял(а) чёрные беспроводные наушники. Последний раз видел(а) их в автобусе по дороге в университет. Чехол без наклеек.",
+  },
+  {
+    id: "9b296a92-8256-4eb9-b660-49a85579cbcd",
+    title: "Клетчатая тетрадь с конспектами",
+    category: "Книги",
+    type: "found",
+    place: "Кафетерий, стол у входа",
+    daysAgo: 5,
+    time: "14:05",
+    status: "searching",
+    art: "art-yellow",
+    symbol: "✎",
+    imageDataUrl: "/demo-items/found-notebook.jpg",
+    details:
+      "Нашёл(ла) тетрадь в клетку с конспектами лекций. На первой странице есть подпись — для проверки назовите её сотруднику кафетерия.",
+  },
+  {
     id: "blue-headphones",
     title: "Наушники Sony",
     category: "Электроника",
@@ -269,7 +422,11 @@ export async function getStoredItems(): Promise<Item[]> {
 }
 
 export function getAllItems(storedItems: Item[] = []): Item[] {
-  return [...storedItems, ...DEMO_ITEMS];
+  const storedIds = new Set(storedItems.map((item) => item.id));
+  return [
+    ...storedItems,
+    ...DEMO_ITEMS.filter((item) => !storedIds.has(item.id)),
+  ];
 }
 
 export async function saveItem(item: Item): Promise<void> {

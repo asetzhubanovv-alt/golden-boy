@@ -143,14 +143,13 @@ export default function ItemDetail({ id }: { id: string }) {
   const [contactingSightingId, setContactingSightingId] = useState("");
   const sightingSubmitLock = useRef(false);
   const sightingsSectionRef = useRef<HTMLElement>(null);
-  const item =
-    storedItems.find((storedItem) => storedItem.id === id) ??
-    DEMO_ITEMS.find((demoItem) => demoItem.id === id) ??
-    null;
+  const storedItem = storedItems.find((storedItem) => storedItem.id === id);
+  const item = storedItem ?? DEMO_ITEMS.find((demoItem) => demoItem.id === id) ?? null;
   const localizedItem = item ? localizeDemoItem(item, language) : null;
   const itemOwnerId = item?.ownerId;
   const userId = user?.id;
-  const isExampleItem = DEMO_ITEMS.some((demoItem) => demoItem.id === id);
+  const isExampleItem =
+    !storedItem && DEMO_ITEMS.some((demoItem) => demoItem.id === id);
   const isOwnItem =
     isReady &&
     isAuthReady &&
